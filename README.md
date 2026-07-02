@@ -1,105 +1,211 @@
-# Camera Eval Docker Release
+# Camera Eval Docker
 
-这是摄像头性能评估网页的 Docker 发布包。目录内已经包含
-`src/camera_eval_pkg` 源码副本，构建时会在镜像内创建 ROS2 工作区：
+Camera Eval Docker is a Dockerized ROS 2 Humble web application for camera
+performance evaluation. It packages the ROS 2 nodes, web UI, and runtime
+dependencies needed to run camera tests from a browser.
 
-```text
-/home/camera/ros2_ws
-```
-
-如果要发布到 GitHub，可以把当前 `camera_eval_docker_release` 目录作为仓库根目录上传。
-测试员只需要安装 Docker，clone 这个仓库后按下面的构建和运行命令操作。
-
-## 发布前检查清单
-
-- 确认 `src/camera_eval_pkg/package.xml` 和 `setup.py` 中的维护者姓名、
-  邮箱是当前发布使用的真实联系方式。
-- 确认 `LICENSE`、`package.xml` 和 `setup.py` 的许可证一致。当前发布副本按
-  ROS 常见做法填写为 `Apache-2.0`。
-- 根据实际发布节奏更新 `package.xml`、`setup.py` 版本号和 Docker 镜像 tag。
-- 发布前检查 `results/`、`resultsnew/`、`images/`、`ros_logs/`、ROS bag 等
-  运行产物，不要提交设备数据、内部路径、测试图片或日志。
-- 在目标硬件或等效环境中至少跑通一次 USB 相机模式或外部 ROS Topic 模式。
-
-容器默认启动：
-
-```bash
-python3 /home/camera/ros2_ws/src/camera_eval_pkg/camera_eval_web/server.py --host ${BIND_HOST:-127.0.0.1} --port ${PORT:-8088}
-```
-
-网页地址默认是：
+The default web address is:
 
 ```text
 http://127.0.0.1:8088/
 ```
 
-## 安全说明
+## Features
 
-- USB 相机模式会把宿主机视频设备传入容器，脚本还会使用 `--network host`、
-  `--device` 和本地目录挂载。只运行来自可信来源的镜像和代码。
-- 使用 host network 时，网页会直接监听宿主机网络命名空间。默认
-  `BIND_HOST=127.0.0.1`，只允许本机访问；只有在确实需要局域网访问时才设置
-  `BIND_HOST=0.0.0.0`。如果需要对外开放，请先配置反向代理、TLS、认证和防火墙。
-- `.env` 适合保存本机运行配置，已被 `.gitignore` 忽略；公开仓库只应提交
-  `env.example`。
-- 测试结果、图片、日志和 ROS bag 可能包含敏感环境信息。发布 issue、样例数据或
-  release 附件前请先脱敏。
-- 本项目面向测试和实验场景，不提供生产级访问控制、审计或隔离保证。
+- Browser-based camera evaluation UI
+- ROS 2 Humble runtime inside Docker
+- USB camera mode with `usb_cam`
+- External ROS image topic mode
+- Evaluation pages for response time, AprilGrid calibration, sharpness, MTF50,
+  IR fill, SNR, and dynamic range
+- Persistent output folders for results, saved images, and ROS logs
 
-## 目录内容
+## Requirements
 
-```text
-.
-├── Dockerfile
-├── docker-compose.yml
-├── env.example
-├── docker/entrypoint.sh
-├── scripts/build-image.sh
-├── scripts/run-usb-camera.sh
-├── scripts/run-external-topic.sh
-└── src/camera_eval_pkg/
-```
+- Ubuntu/Linux host recommended
+- Docker
+- Optional: Docker Compose plugin
+- Optional for USB camera mode: a V4L2 device such as `/dev/video0`
 
-运行结果会写入以下可挂载目录：
-
-```text
-results/     常规测试 CSV/YAML 结果
-resultsnew/  网页端保存的新结果 JSON
-images/      网页端保存的测试图片
-ros_logs/    ROS 日志
-```
-
-## 构建镜像
-
-先确认测试机已经安装 Docker：
+Check Docker:
 
 ```bash
 docker --version
+docker ps
 ```
 
+If `docker ps` reports a permission error, either run Docker commands with
+`sudo` or add your user to the Docker group:
+
 ```bash
-cd camera_eval_docker_release
+sudo usermod -aG docker "$USER"
+```
+
+Log out and back in, or reboot, then run `docker ps` again.
+
+## Quick Start
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Guanyi520/camera-eval-docker.git
+cd camera-eval-docker
+```
+
+Build the image:
+
+```bash
 ./scripts/build-image.sh
 ```
 
-等价的原生命令：
+If your network cannot access PyPI, disable the optional `pupil-apriltags`
+package during build:
 
 ```bash
-docker build -t camera-eval-web:humble .
+INSTALL_PUPIL_APRILTAG=false ./scripts/build-image.sh
 ```
 
-镜像基于 `ros:humble-ros-base-jammy`，并安装 `cv_bridge`、`usb_cam`、
-OpenCV、`v4l2-ctl` 等运行依赖。ROS package 元数据中也声明了 `usb_cam`
-运行依赖，以便与镜像内依赖保持一致。默认还会通过 pip 安装可选且已固定版本的
-`pupil-apriltags` AprilTag 后端；如果构建环境不能访问 PyPI，可以关闭它：
+Start the web app without launching a USB camera:
 
 ```bash
-docker build --build-arg INSTALL_PUPIL_APRILTAG=false -t camera-eval-web:humble .
+./scripts/run-external-topic.sh
 ```
 
-镜像默认以非 root 用户运行。`./scripts/build-image.sh` 会使用当前宿主用户的
-UID/GID 作为容器用户，减少挂载 `results/`、`images/`、`ros_logs/` 时的权限问题。
-如果手动使用 `docker build`，可以显式指定：
+Open:
+
+```text
+http://127.0.0.1:8088/
+```
+
+Press `Ctrl+C` in the terminal to stop the container.
+
+## Run With a USB Camera
+
+Check that the device exists:
+
+```bash
+ls -l /dev/video0
+```
+
+Start the container:
+
+```bash
+./scripts/run-usb-camera.sh
+```
+
+Open the web UI and enable camera startup on the test page. The default camera
+device is `/dev/video0`, and the usual image topic is:
+
+```text
+/image_raw
+```
+
+Use another video device if needed:
+
+```bash
+VIDEO_DEVICE=/dev/video2 ./scripts/run-usb-camera.sh
+```
+
+## Run With an External ROS Topic
+
+Use this mode when a camera node is already publishing a
+`sensor_msgs/msg/Image` topic on the host or in the same ROS network.
+
+```bash
+./scripts/run-external-topic.sh
+```
+
+In the web UI, keep camera startup disabled and set the image topic to the
+external topic, for example:
+
+```text
+/image_raw
+```
+
+The container and the external ROS node must use the same `ROS_DOMAIN_ID`:
+
+```bash
+ROS_DOMAIN_ID=12 ./scripts/run-external-topic.sh
+```
+
+## Docker Compose
+
+Copy the example environment file:
+
+```bash
+cp env.example .env
+```
+
+USB camera with host networking:
+
+```bash
+docker compose --profile usb up --build
+```
+
+External ROS topic with host networking:
+
+```bash
+docker compose --profile external up --build
+```
+
+USB camera with HTTP port mapping:
+
+```bash
+docker compose --profile usb-ports up --build
+```
+
+If your Docker Compose installation does not support `docker compose`, install
+the Docker Compose plugin or use the script-based workflow above.
+
+## Configuration
+
+The scripts read optional overrides from `.env` in the repository root. Start
+from:
+
+```bash
+cp env.example .env
+```
+
+Common variables:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGE_NAME` | `camera-eval-web:humble` | Docker image name |
+| `CONTAINER_NAME` | `camera-eval-web` | Docker container name |
+| `PORT` | `8088` | Web UI port |
+| `BIND_HOST` | `127.0.0.1` | Web UI bind address |
+| `VIDEO_DEVICE` | `/dev/video0` | USB camera device |
+| `ROS_DOMAIN_ID` | `0` | ROS 2 domain ID |
+| `ROS_LOCALHOST_ONLY` | `0` | ROS 2 localhost-only mode |
+| `RMW_IMPLEMENTATION` | `rmw_fastrtps_cpp` | ROS middleware implementation |
+| `INSTALL_PUPIL_APRILTAG` | `true` | Install optional AprilTag backend |
+| `PUPIL_APRILTAG_VERSION` | `1.0.4.post11` | Optional AprilTag backend version |
+| `USER_UID` / `USER_GID` | current user in script build | Container user ID/group ID |
+| `VIDEO_GROUP_ID` | `44` in Compose | Extra group for USB camera access |
+
+To allow other machines on the same trusted LAN to access the web UI:
+
+```bash
+BIND_HOST=0.0.0.0 ./scripts/run-usb-camera.sh
+```
+
+## Output Files
+
+Runtime outputs are written to host-mounted folders:
+
+```text
+results/      CSV/YAML test results
+resultsnew/   JSON results saved from the web UI
+images/       saved test images
+ros_logs/     ROS logs
+```
+
+These folders are ignored by Git.
+
+## Manual Docker Commands
+
+The scripts are the recommended path. If you need to run Docker manually, build
+with:
 
 ```bash
 docker build \
@@ -108,65 +214,8 @@ docker build \
   -t camera-eval-web:humble .
 ```
 
-## USB 相机模式
-
-适用于测试员直接把 USB 相机暴露给容器，默认设备是 `/dev/video0`。
-
-```bash
-./scripts/run-usb-camera.sh
-```
-
-脚本会使用：
-
-```text
---network host
---device /dev/video0:/dev/video0
-```
-
-打开网页后，在测试页面里启用网页启动相机，设备保持 `/dev/video0`，
-图像话题通常使用 `/image_raw`。
-
-可覆盖常用参数：
-
-```bash
-PORT=8090 VIDEO_DEVICE=/dev/video2 ./scripts/run-usb-camera.sh
-```
-
-默认网页只监听本机：
-
-```text
-http://127.0.0.1:8088/
-```
-
-如果确实需要同一局域网其他机器访问网页，可以显式开放监听地址：
-
-```bash
-BIND_HOST=0.0.0.0 ./scripts/run-usb-camera.sh
-```
-
-## 外部 ROS Topic 模式
-
-适用于宿主机或同一 ROS 网络里已经有相机节点在发布
-`sensor_msgs/msg/Image`。
-
-```bash
-./scripts/run-external-topic.sh
-```
-
-网页中关闭“启动相机”，并把图像话题设置为外部发布的话题，例如
-`/image_raw`。容器和外部 ROS 节点需要使用相同的 `ROS_DOMAIN_ID`。
-
-```bash
-ROS_DOMAIN_ID=12 ./scripts/run-external-topic.sh
-```
-
-## `--network host` 与 `-p` 的区别
-
-推荐优先使用 `--network host`。ROS2 DDS 发现外部 topic 时通常需要容器
-共享宿主机网络；使用 host network 时不要再加 `-p`，网页端口会按
-`${BIND_HOST:-127.0.0.1}:${PORT:-8088}` 监听在宿主机网络上。
-
-如果只需要把网页 HTTP 端口映射出来，可以使用 bridge 网络和 `-p`：
+For HTTP port mapping with bridge networking, the service must bind to
+`0.0.0.0` inside the container:
 
 ```bash
 docker run --rm -it \
@@ -183,67 +232,43 @@ docker run --rm -it \
   camera-eval-web:humble
 ```
 
-注意：bridge 网络下必须设置 `BIND_HOST=0.0.0.0`，否则服务只会监听容器内的
-loopback。`-p` 只映射网页 HTTP 端口，不解决 ROS2 DDS 发现问题。需要读取宿主机
-外部 ROS topic 时，仍建议使用 `--network host`。
-
-## Docker Compose
-
-如果使用 Compose，建议先复制一份 `.env`。Compose 的 `${VIDEO_DEVICE}`、
-`${PORT}`、`${IMAGE_NAME}` 等变量会从 `.env` 或当前 shell 环境读取；
-`env.example` 只是默认模板。
+Port mapping exposes only the HTTP UI. For ROS 2 DDS discovery across the host
+network, host networking is usually easier:
 
 ```bash
-cp env.example .env
+./scripts/run-external-topic.sh
 ```
 
-USB 相机，host network：
+## Troubleshooting
 
-```bash
-docker compose --profile usb up --build
-```
-
-外部 ROS topic，host network：
-
-```bash
-docker compose --profile external up --build
-```
-
-USB 相机，HTTP 端口映射模式：
-
-```bash
-docker compose --profile usb-ports up --build
-```
-
-## 环境变量
-
-可参考 `env.example`。脚本会自动读取发布目录下的 `.env`，也可以直接在命令
-前临时设置变量。
+Docker permission error:
 
 ```text
-IMAGE_NAME        镜像名，默认 camera-eval-web:humble
-CONTAINER_NAME    容器名，默认 camera-eval-web
-PORT              网页端口，默认 8088
-BIND_HOST         监听地址，默认 127.0.0.1；局域网访问可设 0.0.0.0
-VIDEO_DEVICE      USB 相机设备，默认 /dev/video0
-ROS_DOMAIN_ID     ROS2 域 ID，默认 0
-ROS_LOCALHOST_ONLY 默认 0
-RMW_IMPLEMENTATION 默认 rmw_fastrtps_cpp
-INSTALL_PUPIL_APRILTAG 构建时是否安装 pupil-apriltags，默认 true
-PUPIL_APRILTAG_VERSION pupil-apriltags 版本，默认 1.0.4.post11
-USER_UID/USER_GID 构建镜像内非 root 用户的 UID/GID
-VIDEO_GROUP_ID    Compose USB profile 额外加入的视频设备组 ID
+permission denied while trying to connect to the docker API
 ```
 
-## 常见检查
+Run with `sudo`, or add your user to the Docker group and log in again.
 
-确认 USB 设备存在：
+Port already in use:
 
 ```bash
-ls -l /dev/video0
+PORT=8090 ./scripts/run-external-topic.sh
 ```
 
-确认外部图像话题存在：
+Then open:
+
+```text
+http://127.0.0.1:8090/
+```
+
+USB camera not found:
+
+```bash
+ls -l /dev/video*
+VIDEO_DEVICE=/dev/video2 ./scripts/run-usb-camera.sh
+```
+
+External ROS topic is not visible in the container:
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -251,22 +276,34 @@ ros2 topic list
 ros2 topic info /image_raw
 ```
 
-确认容器也能发现外部 ROS topic：
+Make sure the host node and container use the same `ROS_DOMAIN_ID`,
+`ROS_LOCALHOST_ONLY`, and compatible RMW/DDS settings.
 
-```bash
-docker run --rm -it \
-  --network host \
-  -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" \
-  -e ROS_LOCALHOST_ONLY=0 \
-  camera-eval-web:humble \
-  bash -lc "source /opt/ros/humble/setup.bash && ros2 topic list"
+## Project Structure
+
+```text
+.
+├── Dockerfile
+├── docker-compose.yml
+├── env.example
+├── docker/
+│   └── entrypoint.sh
+├── scripts/
+│   ├── build-image.sh
+│   ├── run-external-topic.sh
+│   └── run-usb-camera.sh
+└── src/
+    └── camera_eval_pkg/
 ```
 
-如果宿主机能看到 topic、容器看不到，优先检查 `ROS_DOMAIN_ID`、
-`ROS_LOCALHOST_ONLY` 和 RMW/DDS 实现是否一致。
+## Security Notes
 
-端口冲突时换端口：
+- The web app is intended for trusted lab and test environments.
+- The default bind address is `127.0.0.1`.
+- Set `BIND_HOST=0.0.0.0` only on trusted networks.
+- USB camera mode passes a host video device into the container.
+- Test images, logs, and result files may contain sensitive environment data.
 
-```bash
-PORT=8090 ./scripts/run-external-topic.sh
-```
+## License
+
+This project is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
