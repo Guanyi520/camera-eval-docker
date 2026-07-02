@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Camera Eval Web</title>
+    <link rel="stylesheet" href="./styles.css?v=20260627-ag2">
+  </head>
+  <body class="workbench-ui">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="网页系统导航">
+        <div class="brand">
+          <div class="brand-mark">CE</div>
+          <div>
+            <h1>Camera Eval Web</h1>
+            <p>摄像头性能评估网页系统</p>
+          </div>
+        </div>
+
+        <nav class="module-nav" aria-label="功能模块">
+          <a class="module-item active" href="./index.html">
+            <span>RT</span>
+            <strong>响应时间评估</strong>
+          </a>
+          <a class="module-item" href="./aprilgrid.html">
+            <span>CAL</span>
+            <strong>AprilGrid 标定</strong>
+          </a>
+          <a class="module-item" href="./sharpness.html">
+            <span>SH</span>
+            <strong>清晰度测试</strong>
+          </a>
+          <a class="module-item" href="./mtf50.html">
+            <span>MTF</span>
+            <strong>MTF50 测试</strong>
+          </a>
+          <a class="module-item" href="./ir_fill.html">
+            <span>红外</span>
+            <strong>红外补光测试</strong>
+          </a>
+          <a class="module-item" href="./snr.html">
+            <span>SNR</span>
+            <strong>信噪比评估</strong>
+          </a>
+          <a class="module-item" href="./dynamic_range.html">
+            <span>DR</span>
+            <strong>动态范围测试</strong>
+          </a>
+        </nav>
+
+        <div class="system-card">
+          <p>当前阶段</p>
+          <strong>响应时间功能</strong>
+          <span>AprilGrid 标定已接入</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Response Time</p>
+            <h2>响应时间评估</h2>
+            <p id="bridgeNote">正在连接本地服务。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="secondary-button" type="button" id="saveResultBtn">保存当前测试数据</button>
+            <button class="secondary-button" type="button" id="saveTestImageBtn">保存测试图片</button>
+            <button class="secondary-button" type="button" id="stopAllBtn">停止全部</button>
+            <button class="secondary-button" type="button" id="stopBtn">停止测试</button>
+            <button class="primary-button" type="button" id="startBtn">开始测试</button>
+          </div>
+        </header>
+
+        <section class="layout-grid response-workbench-grid">
+          <div class="main-column">
+            <section class="viewer-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Live View</p>
+                  <h3>实时图像</h3>
+                </div>
+                <div class="status-pill" id="statusPill">未开始</div>
+              </div>
+
+              <div class="image-tabs" role="tablist" aria-label="图像显示模式">
+                <button class="tab-button active" type="button" data-stream="overlay">预览</button>
+                <button class="tab-button" type="button" data-stream="camera">原始相机图像</button>
+              </div>
+
+              <div class="image-stage">
+                <img id="liveImage" alt="响应时间测试实时图像">
+                <div class="image-placeholder" id="imagePlaceholder">
+                  等待预览图像
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="采集进度">
+                <div id="progressFill"></div>
+              </div>
+            </section>
+
+            <section class="metric-grid" aria-label="测试状态">
+              <div class="metric-card">
+                <p>采集进度</p>
+                <strong id="progressText">0 / 5</strong>
+                <span>有效样本</span>
+              </div>
+              <div class="metric-card">
+                <p>当前帧响应时间</p>
+                <strong id="latestDelay">--</strong>
+                <span>ms</span>
+              </div>
+              <div class="metric-card">
+                <p>当前平均响应时间</p>
+                <strong id="currentMean">--</strong>
+                <span>ms</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>最终平均响应时间</p>
+                <strong id="finalMean">--</strong>
+                <span id="finalMeanHint">剔除异常后的平均值</span>
+              </div>
+            </section>
+
+            <section class="result-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Samples</p>
+                  <h3>逐帧中间数据</h3>
+                </div>
+                <span id="csvPath">CSV: --</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>帧序号</th>
+                      <th>响应时间 ms</th>
+                      <th>采集时间</th>
+                      <th>真实时间 ms</th>
+                      <th>相机时间 ms</th>
+                      <th>帧标识</th>
+                      <th>置信度</th>
+                      <th>统计</th>
+                      <th>来源</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sampleRows">
+                    <tr>
+                      <td colspan="9">暂无样本</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side-column">
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Parameters</p>
+                  <h3>测试参数</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>采集帧数</span>
+                <input id="sampleCountInput" type="number" min="1" max="10000" value="5">
+              </label>
+
+              <label class="check-row">
+                <input id="filterOutliersInput" type="checkbox" checked>
+                <span>剔除异常响应时间</span>
+              </label>
+
+              <label class="field">
+                <span>最大有效响应时间 ms</span>
+                <input id="maxValidDelayInput" type="number" min="1" max="100000" step="10" value="1000">
+              </label>
+
+              <label class="field">
+                <span>图像来源</span>
+                <input id="imageTopicInput" type="text" value="默认图像流" spellcheck="false">
+              </label>
+
+              <label class="check-row">
+                <input id="startCameraInput" type="checkbox">
+                <span>启动摄像头</span>
+              </label>
+
+              <label class="field">
+                <span>摄像头设备</span>
+                <input id="videoDeviceInput" type="text" value="/dev/video0" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>相机格式</span>
+                <select id="cameraFormatSelect">
+                  <option value="">正在读取摄像头支持项...</option>
+                </select>
+              </label>
+
+              <button class="small-button" type="button" id="refreshCameraOptionsBtn">
+                刷新相机支持项
+              </button>
+
+              <label class="check-row">
+                <input id="autoExposureInput" type="checkbox" checked>
+                <span>自动曝光</span>
+              </label>
+
+              <label class="field" id="exposureTimeField">
+                <span>手动曝光时间</span>
+                <input id="exposureTimeInput" type="number" min="1" step="1" value="166">
+                <small id="exposureReference">参考值：166</small>
+              </label>
+
+              <label class="check-row">
+                <input id="showWindowInput" type="checkbox">
+                <span>显示本机秒表窗口</span>
+              </label>
+            </section>
+
+            <section class="guide-panel guide-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Guide</p>
+                  <h3>操作流程</h3>
+                </div>
+              </div>
+
+              <div class="guide-layout">
+                <ol class="guide-list">
+                  <li>选择图像来源，必要时勾选启动摄像头并选择相机设备。</li>
+                  <li>设置采集帧数，初次建议 5 帧。</li>
+                  <li>让摄像头对准秒表窗口中的黑白时间码条。</li>
+                  <li>按 <code>U</code> 框选相机画面里的时间码区域，只框选黑白条。</li>
+                  <li>按空格或点击开始测试，等待采集完成。</li>
+                  <li>查看每帧响应时间、异常剔除状态和最终平均响应时间。</li>
+                </ol>
+
+                <div class="guide-note">
+                  <h4>注意事项</h4>
+                  <ul>
+                    <li>时间码区域不要包含文字、边框或背景。</li>
+                    <li>时间码条要完整、清晰、尽量水平。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section class="diagnostic-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Diagnostics</p>
+                  <h3>运行状态</h3>
+                </div>
+              </div>
+              <dl class="status-list">
+                <div>
+                  <dt>本地服务</dt>
+                  <dd id="bridgeState">连接中</dd>
+                </div>
+                <div>
+                  <dt>图像帧率</dt>
+                  <dd id="fpsText">-- fps</dd>
+                </div>
+                <div>
+                  <dt>相机程序</dt>
+                  <dd id="cameraProcessText">--</dd>
+                </div>
+                <div>
+                  <dt>测试程序</dt>
+                  <dd id="evalProcessText">--</dd>
+                </div>
+              </dl>
+              <pre id="logBox" hidden aria-hidden="true"></pre>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js?v=20260627-ag2"></script>
+  </body>
+</html>

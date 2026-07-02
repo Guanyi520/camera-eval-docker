@@ -1,0 +1,59 @@
+name: camera-eval
+
+x-camera-eval-environment: &camera-eval-environment
+  PORT: ${PORT:-8088}
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+  ROS_LOCALHOST_ONLY: ${ROS_LOCALHOST_ONLY:-0}
+  RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+  ROS_LOG_DIR: /home/camera/ros2_ws/ros_logs
+
+x-camera-eval-common: &camera-eval-common
+  build:
+    context: .
+    args:
+      PUPIL_APRILTAG_VERSION: ${PUPIL_APRILTAG_VERSION:-1.0.4.post11}
+      USER_UID: ${USER_UID:-1000}
+      USER_GID: ${USER_GID:-1000}
+  image: ${IMAGE_NAME:-camera-eval-web:humble}
+  env_file:
+    - env.example
+  environment:
+    <<: *camera-eval-environment
+    BIND_HOST: ${BIND_HOST:-127.0.0.1}
+  volumes:
+    - ./results:/home/camera/ros2_ws/results
+    - ./resultsnew:/home/camera/ros2_ws/resultsnew
+    - ./images:/home/camera/ros2_ws/images
+    - ./ros_logs:/home/camera/ros2_ws/ros_logs
+  restart: unless-stopped
+
+services:
+  usb-camera-host:
+    <<: *camera-eval-common
+    profiles:
+      - usb
+    network_mode: host
+    devices:
+      - ${VIDEO_DEVICE:-/dev/video0}:${VIDEO_DEVICE:-/dev/video0}
+    group_add:
+      - "${VIDEO_GROUP_ID:-44}"
+
+  external-topic-host:
+    <<: *camera-eval-common
+    profiles:
+      - external
+    network_mode: host
+
+  usb-camera-ports:
+    <<: *camera-eval-common
+    profiles:
+      - usb-ports
+    environment:
+      <<: *camera-eval-environment
+      BIND_HOST: ${BIND_HOST:-0.0.0.0}
+    ports:
+      - "${PORT:-8088}:${PORT:-8088}"
+    devices:
+      - ${VIDEO_DEVICE:-/dev/video0}:${VIDEO_DEVICE:-/dev/video0}
+    group_add:
+      - "${VIDEO_GROUP_ID:-44}"

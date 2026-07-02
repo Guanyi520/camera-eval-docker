@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AprilGrid Calibration - Camera Eval Web</title>
+    <link rel="stylesheet" href="./styles.css?v=20260628-intrinsic-symbols">
+  </head>
+  <body class="workbench-ui">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="网页系统导航">
+        <div class="brand">
+          <div class="brand-mark">CE</div>
+          <div>
+            <h1>Camera Eval Web</h1>
+            <p>摄像头性能评估网页系统</p>
+          </div>
+        </div>
+
+        <nav class="module-nav" aria-label="功能模块">
+          <a class="module-item" href="./index.html">
+            <span>RT</span>
+            <strong>响应时间评估</strong>
+          </a>
+          <a class="module-item active" href="./aprilgrid.html">
+            <span>CAL</span>
+            <strong>AprilGrid 标定</strong>
+          </a>
+          <a class="module-item" href="./sharpness.html">
+            <span>SH</span>
+            <strong>清晰度测试</strong>
+          </a>
+          <a class="module-item" href="./mtf50.html">
+            <span>MTF</span>
+            <strong>MTF50 测试</strong>
+          </a>
+          <a class="module-item" href="./ir_fill.html">
+            <span>红外</span>
+            <strong>红外补光测试</strong>
+          </a>
+          <a class="module-item" href="./snr.html">
+            <span>SNR</span>
+            <strong>信噪比评估</strong>
+          </a>
+          <a class="module-item" href="./dynamic_range.html">
+            <span>DR</span>
+            <strong>动态范围测试</strong>
+          </a>
+        </nav>
+
+        <div class="system-card">
+          <p>当前阶段</p>
+          <strong>AprilGrid 标定</strong>
+          <span>网页采集与标定流程</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">AprilGrid Calibration</p>
+            <h2>AprilGrid 相机标定</h2>
+            <p id="aprilBridgeNote">正在连接本地服务。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="secondary-button" type="button" id="aprilSaveResultBtn">保存当前测试数据</button>
+            <button class="secondary-button" type="button" id="aprilSaveTestImageBtn">保存测试图片</button>
+            <button class="secondary-button" type="button" id="aprilStopAllBtn">停止全部</button>
+            <button class="secondary-button" type="button" id="aprilStopBtn">停止标定</button>
+            <button class="primary-button" type="button" id="aprilStartBtn">开始标定</button>
+          </div>
+        </header>
+
+        <section class="layout-grid calibration-workbench-grid">
+          <div class="main-column">
+            <section class="viewer-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Live View</p>
+                  <h3>实时图像</h3>
+                </div>
+                <div class="status-pill" id="aprilStatusPill">未开始</div>
+              </div>
+
+              <div class="image-tabs" role="tablist" aria-label="图像显示模式">
+                <button class="tab-button active" type="button" data-stream="debug">预览</button>
+                <button class="tab-button" type="button" data-stream="camera">原始相机图像</button>
+              </div>
+
+              <div class="image-stage">
+                <img id="aprilLiveImage" alt="AprilGrid 标定实时图像">
+                <div class="image-placeholder" id="aprilImagePlaceholder">
+                  等待预览图像
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="标定采集进度">
+                <div class="progress-fill" id="aprilProgressFill"></div>
+              </div>
+            </section>
+
+            <section class="metric-grid calibration-metrics" aria-label="标定状态">
+              <div class="metric-card">
+                <p>采集进度</p>
+                <strong id="aprilProgressText">0 / 10</strong>
+                <span>有效标定图像</span>
+              </div>
+              <div class="metric-card">
+                <p>当前识别标记</p>
+                <strong id="aprilKnownTags">0</strong>
+                <span>有效标记数量</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>重投影误差</p>
+                <strong id="aprilRms">--</strong>
+                <span>px</span>
+              </div>
+              <div class="metric-card">
+                <p>横向视场角</p>
+                <strong id="aprilHorizontalFov">--</strong>
+                <span>deg</span>
+              </div>
+              <div class="metric-card">
+                <p>竖直视场角</p>
+                <strong id="aprilVerticalFov">--</strong>
+                <span>deg</span>
+              </div>
+            </section>
+
+            <section class="result-panel result-dashboard">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Result</p>
+                  <h3>标定结果</h3>
+                </div>
+              </div>
+
+              <div class="result-dashboard-grid">
+                <div class="result-summary-block">
+                  <h4>关键指标</h4>
+                  <div class="result-table-wrap">
+                    <table class="result-summary-table" aria-label="AprilGrid 标定结果指标">
+                      <thead>
+                        <tr>
+                          <th>类别</th>
+                          <th>指标</th>
+                          <th>结果</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="result-category">基本信息</td>
+                          <td>采集图像</td>
+                          <td class="result-value" id="aprilResultProgress">0 / 10</td>
+                        </tr>
+                        <tr>
+                          <td class="result-category">基本信息</td>
+                          <td>当前识别标记</td>
+                          <td class="result-value" id="aprilResultKnownTags">0</td>
+                        </tr>
+                        <tr>
+                          <td class="result-category">标定结果</td>
+                          <td>重投影误差</td>
+                          <td class="result-value" id="aprilResultRms">--</td>
+                        </tr>
+                        <tr>
+                          <td class="result-category">标定结果</td>
+                          <td>横向视场角</td>
+                          <td class="result-value" id="aprilResultHorizontalFov">--</td>
+                        </tr>
+                        <tr>
+                          <td class="result-category">标定结果</td>
+                          <td>竖直视场角</td>
+                          <td class="result-value" id="aprilResultVerticalFov">--</td>
+                        </tr>
+                        <tr>
+                          <td class="result-category">文件</td>
+                          <td>结果文件</td>
+                          <td class="result-value result-file" id="aprilResultYaml">
+                            <div class="result-file-actions">
+                              <button
+                                class="secondary-button result-download-button"
+                                type="button"
+                                data-april-result-download
+                                disabled
+                              >暂无结果文件</button>
+                            </div>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="result-block">
+                  <h4>畸变参数</h4>
+                  <div class="coeff-list" id="aprilDistCoeffs" aria-label="畸变参数 k1 k2 p1 p2 k3">--</div>
+                </div>
+              </div>
+
+              <div class="result-grid matrix-result-grid">
+                <div class="result-block">
+                  <h4>内参矩阵</h4>
+                  <div class="matrix-table" id="aprilCameraMatrix" aria-label="相机内参矩阵参数含义"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side-column">
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Parameters</p>
+                  <h3>标定参数</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>采集图像张数</span>
+                <input id="aprilSampleCountInput" type="number" min="3" max="10000" value="10">
+              </label>
+
+              <label class="field">
+                <span>单张至少识别标记数</span>
+                <input id="aprilMinTagsInput" type="number" min="1" max="10000" value="6">
+              </label>
+
+              <label class="field">
+                <span>图像来源</span>
+                <input id="aprilImageTopicInput" type="text" value="默认图像流" spellcheck="false">
+              </label>
+
+              <label class="check-row">
+                <input id="aprilStartCameraInput" type="checkbox">
+                <span>启动摄像头</span>
+              </label>
+
+              <label class="field">
+                <span>摄像头设备</span>
+                <input id="aprilVideoDeviceInput" type="text" value="/dev/video0" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>相机格式</span>
+                <select id="aprilCameraFormatSelect">
+                  <option value="">正在读取摄像头支持项...</option>
+                </select>
+              </label>
+
+              <button class="small-button" type="button" id="aprilRefreshCameraOptionsBtn">
+                刷新相机支持项
+              </button>
+
+              <label class="check-row">
+                <input id="aprilAutoExposureInput" type="checkbox" checked>
+                <span>自动曝光</span>
+              </label>
+
+              <label class="field" id="aprilExposureTimeField">
+                <span>手动曝光时间</span>
+                <input id="aprilExposureTimeInput" type="number" min="1" step="1" value="166">
+                <small id="aprilExposureReference">参考值：166</small>
+              </label>
+
+              <label class="check-row">
+                <input id="aprilShowWindowInput" type="checkbox">
+                <span>显示本机预览窗口</span>
+              </label>
+
+              <label class="check-row">
+                <input id="aprilAutoCaptureInput" type="checkbox" checked>
+                <span>自动采集</span>
+              </label>
+            </section>
+
+            <section class="guide-panel guide-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Guide</p>
+                  <h3>操作流程</h3>
+                </div>
+              </div>
+
+              <div class="guide-layout">
+                <ol class="guide-list">
+                  <li>选择图像来源，必要时勾选启动摄像头并选择相机格式。</li>
+                  <li>设置采集图像张数，默认 10 张；设置单张至少识别标记数，默认 6 个。</li>
+                  <li>让标定板从画面中心、边缘、远近、倾斜等不同姿态经过相机视野。</li>
+                  <li>等待自动采集满目标图像数，或在本机预览窗口中手动采集。</li>
+                  <li>标定完成后查看重投影误差、内参矩阵、畸变参数和横纵视场角。</li>
+                </ol>
+
+                <div class="guide-note">
+                  <h4>注意事项</h4>
+                  <ul>
+                    <li>标定板要完整、清晰，尽量避免反光和运动模糊。</li>
+                    <li>采样姿态要有差异，不要连续采集几乎相同的画面。</li>
+                    <li>尽量覆盖画面中心、四角、近距离和远距离姿态。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section class="diagnostic-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Diagnostics</p>
+                  <h3>运行状态</h3>
+                </div>
+              </div>
+              <dl class="status-list">
+                <div>
+                  <dt>本地服务</dt>
+                  <dd id="aprilBridgeState">连接中</dd>
+                </div>
+                <div>
+                  <dt>图像帧率</dt>
+                  <dd id="aprilFpsText">-- fps</dd>
+                </div>
+                <div>
+                  <dt>相机程序</dt>
+                  <dd id="aprilCameraProcessText">--</dd>
+                </div>
+                <div>
+                  <dt>标定程序</dt>
+                  <dd id="aprilProcessText">--</dd>
+                </div>
+                <div>
+                  <dt>状态消息</dt>
+                  <dd id="aprilNodeMessage">--</dd>
+                </div>
+              </dl>
+              <pre class="log-box" id="aprilLogBox" hidden aria-hidden="true"></pre>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="./aprilgrid.js?v=20260628-intrinsic-symbols"></script>
+  </body>
+</html>

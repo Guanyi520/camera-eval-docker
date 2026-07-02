@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>信噪比测试 - Camera Eval Web</title>
+    <link rel="stylesheet" href="./styles.css?v=20260628-snr1">
+  </head>
+  <body class="workbench-ui">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="网页系统导航">
+        <div class="brand">
+          <div class="brand-mark">CE</div>
+          <div>
+            <h1>Camera Eval Web</h1>
+            <p>摄像头性能评估网页系统</p>
+          </div>
+        </div>
+
+        <nav class="module-nav" aria-label="功能模块">
+          <a class="module-item" href="./index.html">
+            <span>RT</span>
+            <strong>响应时间评估</strong>
+          </a>
+          <a class="module-item" href="./aprilgrid.html">
+            <span>CAL</span>
+            <strong>AprilGrid 标定</strong>
+          </a>
+          <a class="module-item" href="./sharpness.html">
+            <span>SH</span>
+            <strong>清晰度测试</strong>
+          </a>
+          <a class="module-item" href="./mtf50.html">
+            <span>MTF</span>
+            <strong>MTF50 测试</strong>
+          </a>
+          <a class="module-item" href="./ir_fill.html">
+            <span>红外</span>
+            <strong>红外补光测试</strong>
+          </a>
+          <a class="module-item active" href="./snr.html">
+            <span>SNR</span>
+            <strong>信噪比评估</strong>
+          </a>
+          <a class="module-item" href="./dynamic_range.html">
+            <span>DR</span>
+            <strong>动态范围测试</strong>
+          </a>
+        </nav>
+
+        <div class="system-card">
+          <p>当前阶段</p>
+          <strong>信噪比测试</strong>
+          <span>均匀亮面图像噪声评估</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">SNR</p>
+            <h2>信噪比测试</h2>
+            <p id="snrBridgeNote">正在连接本地服务。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="secondary-button" type="button" id="snrSaveResultBtn">保存当前测试数据</button>
+            <button class="secondary-button" type="button" id="snrSaveTestImageBtn">保存测试图片</button>
+            <button class="secondary-button" type="button" id="snrRestartBtn">重新测试</button>
+            <button class="secondary-button" type="button" id="snrStopBtn">停止测试</button>
+            <button class="primary-button" type="button" id="snrStartBtn">启动测试</button>
+          </div>
+        </header>
+
+        <section class="layout-grid snr-workbench-grid">
+          <div class="main-column">
+            <section class="viewer-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Live View</p>
+                  <h3>实时图像</h3>
+                </div>
+                <div class="status-pill" id="snrStatusPill">未开始</div>
+              </div>
+
+              <div class="image-tabs" role="tablist" aria-label="图像显示模式">
+                <button class="tab-button active" type="button" data-stream="camera">可调 ROI</button>
+              </div>
+
+              <div class="image-stage roi-stage" id="snrImageStage">
+                <img id="snrLiveImage" alt="信噪比测试实时图像">
+                <div class="roi-layer" id="snrRoiLayer">
+                  <div class="roi-box" id="snrRoiBox">
+                    <span class="roi-handle nw" data-handle="nw"></span>
+                    <span class="roi-handle ne" data-handle="ne"></span>
+                    <span class="roi-handle sw" data-handle="sw"></span>
+                    <span class="roi-handle se" data-handle="se"></span>
+                  </div>
+                </div>
+                <div class="image-placeholder" id="snrImagePlaceholder">
+                  等待预览图像
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="采集进度">
+                <div class="progress-fill" id="snrProgressFill"></div>
+              </div>
+            </section>
+
+            <section class="metric-grid snr-metrics" aria-label="信噪比测试状态">
+              <div class="metric-card">
+                <p>采集进度</p>
+                <strong id="snrProgressText">0 / 30</strong>
+                <span>有效图像帧</span>
+              </div>
+              <div class="metric-card">
+                <p>测试距离</p>
+                <strong id="snrDistanceText">1.0 m</strong>
+                <span>当前距离</span>
+              </div>
+              <div class="metric-card">
+                <p>当前照度</p>
+                <strong id="snrLuxText">0 lux</strong>
+                <span>实验记录</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>SNR</p>
+                <strong id="snrResultText">--</strong>
+                <span>dB</span>
+              </div>
+            </section>
+
+            <section class="result-panel result-dashboard">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Result</p>
+                  <h3>信噪比结果</h3>
+                </div>
+                <span class="result-path" id="snrResultPath">结果文件：--</span>
+              </div>
+
+              <div class="snr-result-grid">
+                <div class="snr-highlight primary">
+                  <p>信噪比 SNR</p>
+                  <strong id="snrResultValue">-- dB</strong>
+                </div>
+                <div class="snr-highlight">
+                  <p>测试距离</p>
+                  <strong id="snrResultDistance">1.0 m</strong>
+                </div>
+                <div class="snr-highlight">
+                  <p>当前照度</p>
+                  <strong id="snrResultLux">0 lux</strong>
+                </div>
+              </div>
+
+              <div class="result-table-wrap">
+                <table class="result-summary-table snr-summary-table" aria-label="信噪比测试结果">
+                  <thead>
+                    <tr>
+                      <th>类别</th>
+                      <th>指标</th>
+                      <th>结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>SNR</td>
+                      <td class="result-value" id="snrResultSnr">-- dB</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">环境</td>
+                      <td>测试距离 / 当前照度</td>
+                      <td class="result-value" id="snrResultEnvironment">1.0 m / 0 lux</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">采集</td>
+                      <td>采集帧数</td>
+                      <td class="result-value" id="snrResultProgress">0 / 30</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">算法</td>
+                      <td>计算方式</td>
+                      <td class="result-value" id="snrResultMethod">单帧空间 SNR 平均</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">区域</td>
+                      <td>ROI 区域参数</td>
+                      <td class="result-value" id="snrResultRoi">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">状态</td>
+                      <td>测试状态</td>
+                      <td class="result-value" id="snrResultStatus">未开始</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side-column">
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Parameters</p>
+                  <h3>测试参数</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>图像话题 image_topic</span>
+                <input id="snrImageTopicInput" type="text" value="默认图像流" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>采集帧数</span>
+                <input id="snrSampleCountInput" type="number" min="2" max="10000" value="30">
+              </label>
+
+              <label class="field">
+                <span>测试距离</span>
+                <input id="snrDistanceInput" type="text" list="snrDistanceOptions" value="1.0 m" spellcheck="false">
+                <datalist id="snrDistanceOptions">
+                  <option value="0.5 m"></option>
+                  <option value="1.0 m"></option>
+                  <option value="1.5 m"></option>
+                  <option value="2.0 m"></option>
+                </datalist>
+              </label>
+
+              <label class="field">
+                <span>当前照度 lux</span>
+                <input id="snrLuxInput" type="number" min="0" max="1000000" step="0.1" value="0">
+              </label>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">ROI</p>
+                  <h3>信噪比区域</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>ROI 模式</span>
+                <select id="snrRoiModeSelect">
+                  <option value="center">中心区域 ROI</option>
+                  <option value="manual">手动 ROI</option>
+                </select>
+              </label>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>roi_x</span>
+                  <input id="snrRoiXInput" type="number" min="0" value="160">
+                </label>
+                <label class="field">
+                  <span>roi_y</span>
+                  <input id="snrRoiYInput" type="number" min="0" value="120">
+                </label>
+              </div>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>roi_w</span>
+                  <input id="snrRoiWInput" type="number" min="1" value="320">
+                </label>
+                <label class="field">
+                  <span>roi_h</span>
+                  <input id="snrRoiHInput" type="number" min="1" value="240">
+                </label>
+              </div>
+
+              <div class="hint-box">
+                默认针对白墙、白纸等均匀亮面。ROI 应尽量选择亮度均匀、无遮挡、无明显纹理的位置；拖动图像中的 ROI 框可移动区域，拖动四角可调整大小。中心区域 ROI 会由网页自动居中，并按 roi_x、roi_y、roi_w、roi_h 坐标传给测试节点。
+              </div>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Camera</p>
+                  <h3>相机设置</h3>
+                </div>
+              </div>
+
+              <label class="check-row">
+                <input id="snrStartCameraInput" type="checkbox">
+                <span>启动摄像头</span>
+              </label>
+
+              <label class="field">
+                <span>摄像头设备</span>
+                <input id="snrVideoDeviceInput" type="text" value="/dev/video0" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>相机格式</span>
+                <select id="snrCameraFormatSelect">
+                  <option value="">正在读取摄像头支持项...</option>
+                </select>
+              </label>
+
+              <button class="small-button" type="button" id="snrRefreshCameraOptionsBtn">
+                刷新相机支持项
+              </button>
+
+              <label class="check-row">
+                <input id="snrAutoExposureInput" type="checkbox" checked>
+                <span>自动曝光</span>
+              </label>
+
+              <label class="field" id="snrExposureTimeField">
+                <span>手动曝光时间</span>
+                <input id="snrExposureTimeInput" type="number" min="1" step="1" value="166">
+                <small id="snrExposureReference">参考值：166</small>
+              </label>
+            </section>
+
+            <section class="guide-panel guide-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Guide</p>
+                  <h3>操作流程</h3>
+                </div>
+              </div>
+
+              <div class="guide-layout">
+                <ol class="guide-list">
+                  <li>让摄像头对准白墙、白纸或其他均匀亮面，并保持光源稳定。</li>
+                  <li>填写测试距离、当前照度和采集帧数。</li>
+                  <li>选择中心区域 ROI 或在图像中拖动手动 ROI。</li>
+                  <li>点击启动测试，采集过程中保持相机和被测表面不动。</li>
+                  <li>采集完成后查看 SNR、距离、照度、帧数和 ROI 参数。</li>
+                </ol>
+
+                <div class="guide-note">
+                  <h4>说明</h4>
+                  <ul>
+                    <li>信噪比越大，表示图像噪声越小，画面越稳定。</li>
+                    <li>结果单位显示为 dB。</li>
+                    <li>ROI 内的纹理、阴影或遮挡会影响噪声评估。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="./snr.js?v=20260628-snr-spatial1"></script>
+  </body>
+</html>

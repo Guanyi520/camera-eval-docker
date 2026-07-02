@@ -1,0 +1,38 @@
+# Local environment overrides
+.env
+.env.*
+!env.example
+
+# ROS 2 / colcon build outputs
+build/
+install/
+log/
+ros_logs/
+
+# Runtime output and captured data
+results/
+resultsnew/
+images/
+*.bag
+*.db3
+*.mcap
+*.log
+
+# Python cache and test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local Compose overrides
+docker-compose.override.yml

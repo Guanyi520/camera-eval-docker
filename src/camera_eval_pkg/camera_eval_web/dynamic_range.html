@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>动态范围测试 - Camera Eval Web</title>
+    <link rel="stylesheet" href="./styles.css?v=20260628-dr2">
+  </head>
+  <body class="workbench-ui">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="网页系统导航">
+        <div class="brand">
+          <div class="brand-mark">CE</div>
+          <div>
+            <h1>Camera Eval Web</h1>
+            <p>摄像头性能评估网页系统</p>
+          </div>
+        </div>
+
+        <nav class="module-nav" aria-label="功能模块">
+          <a class="module-item" href="./index.html">
+            <span>RT</span>
+            <strong>响应时间评估</strong>
+          </a>
+          <a class="module-item" href="./aprilgrid.html">
+            <span>CAL</span>
+            <strong>AprilGrid 标定</strong>
+          </a>
+          <a class="module-item" href="./sharpness.html">
+            <span>SH</span>
+            <strong>清晰度测试</strong>
+          </a>
+          <a class="module-item" href="./mtf50.html">
+            <span>MTF</span>
+            <strong>MTF50 测试</strong>
+          </a>
+          <a class="module-item" href="./ir_fill.html">
+            <span>红外</span>
+            <strong>红外补光测试</strong>
+          </a>
+          <a class="module-item" href="./snr.html">
+            <span>SNR</span>
+            <strong>信噪比评估</strong>
+          </a>
+          <a class="module-item active" href="./dynamic_range.html">
+            <span>DR</span>
+            <strong>动态范围测试</strong>
+          </a>
+        </nav>
+
+        <div class="system-card">
+          <p>当前阶段</p>
+          <strong>动态范围测试</strong>
+          <span>过曝、过暗与纹理采集</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">动态范围</p>
+            <h2>动态范围测试</h2>
+            <p id="dynamicRangeBridgeNote">正在连接本地服务。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="secondary-button" type="button" id="dynamicRangeSaveResultBtn">保存当前测试数据</button>
+            <button class="secondary-button" type="button" id="dynamicRangeSaveTestImageBtn">保存测试图片</button>
+            <button class="secondary-button" type="button" id="dynamicRangeRestartBtn">重新测试</button>
+            <button class="secondary-button" type="button" id="dynamicRangeStopBtn">停止测试</button>
+            <button class="primary-button" type="button" id="dynamicRangeStartBtn">启动测试</button>
+          </div>
+        </header>
+
+        <section class="layout-grid dynamic-range-workbench-grid">
+          <div class="main-column">
+            <section class="viewer-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">实时画面</p>
+                  <h3>摄像头画面</h3>
+                </div>
+                <div class="status-pill" id="dynamicRangeStatusPill">未开始</div>
+              </div>
+
+              <div class="image-tabs" role="tablist" aria-label="图像显示模式">
+                <button class="tab-button active" type="button" data-stream="camera">可调 ROI</button>
+                <button class="tab-button" type="button" data-stream="overlay">指标叠加</button>
+              </div>
+
+              <div class="image-stage roi-stage" id="dynamicRangeImageStage">
+                <img id="dynamicRangeLiveImage" alt="动态范围测试实时图像">
+                <div class="roi-layer" id="dynamicRangeRoiLayer">
+                  <div class="roi-box" id="dynamicRangeRoiBox">
+                    <span class="roi-handle nw" data-handle="nw"></span>
+                    <span class="roi-handle ne" data-handle="ne"></span>
+                    <span class="roi-handle sw" data-handle="sw"></span>
+                    <span class="roi-handle se" data-handle="se"></span>
+                  </div>
+                </div>
+                <div class="image-placeholder" id="dynamicRangeImagePlaceholder">
+                  等待预览图像
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="采集进度">
+                <div class="progress-fill" id="dynamicRangeProgressFill"></div>
+              </div>
+            </section>
+
+            <section class="metric-grid dynamic-range-metrics" aria-label="动态范围测试状态">
+              <div class="metric-card">
+                <p>采集进度</p>
+                <strong id="dynamicRangeProgressText">0 / 30</strong>
+                <span>已采集帧数</span>
+              </div>
+              <div class="metric-card">
+                <p>场景</p>
+                <strong id="dynamicRangeSceneText">场景1</strong>
+                <span>当前记录</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>P_sat</p>
+                <strong id="dynamicRangePSatText">--</strong>
+                <span>过曝比例</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>P_dark</p>
+                <strong id="dynamicRangePDarkText">--</strong>
+                <span>过暗比例</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>Min</p>
+                <strong id="dynamicRangeMinChannelText">--</strong>
+                <span>最小通道值</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>Max</p>
+                <strong id="dynamicRangeMaxChannelText">--</strong>
+                <span>最大通道值</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>Texture</p>
+                <strong id="dynamicRangeTextureText">--</strong>
+                <span>Laplacian 方差</span>
+              </div>
+            </section>
+
+            <section class="result-panel result-dashboard">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">结果</p>
+                  <h3>动态范围结果</h3>
+                </div>
+                <span class="result-path" id="dynamicRangeResultPath">结果文件：--</span>
+              </div>
+
+              <div class="dynamic-range-result-grid">
+                <div class="dynamic-range-highlight primary">
+                  <p>过曝比例 P_sat</p>
+                  <strong id="dynamicRangeResultPSat">--</strong>
+                </div>
+                <div class="dynamic-range-highlight primary">
+                  <p>过暗比例 P_dark</p>
+                  <strong id="dynamicRangeResultPDark">--</strong>
+                </div>
+                <div class="dynamic-range-highlight primary">
+                  <p>纹理度 Texture</p>
+                  <strong id="dynamicRangeResultTexture">--</strong>
+                </div>
+                <div class="dynamic-range-highlight primary">
+                  <p>最小灰度值</p>
+                  <strong id="dynamicRangeResultMinGray">--</strong>
+                </div>
+                <div class="dynamic-range-highlight primary">
+                  <p>最大通道值</p>
+                  <strong id="dynamicRangeResultMaxChannel">--</strong>
+                </div>
+              </div>
+
+              <div class="result-table-wrap">
+                <table class="result-summary-table dynamic-range-summary-table" aria-label="动态范围测试结果">
+                  <thead>
+                    <tr>
+                      <th>类别</th>
+                      <th>指标</th>
+                      <th>结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="result-category">场景</td>
+                      <td>场景名称</td>
+                      <td class="result-value" id="dynamicRangeResultScene">场景1</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">区域</td>
+                      <td>ROI 区域</td>
+                      <td class="result-value" id="dynamicRangeResultRoi">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">采集</td>
+                      <td>有效采集帧数</td>
+                      <td class="result-value" id="dynamicRangeResultFrames">0 / 30</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>过曝比例 P_sat</td>
+                      <td class="result-value" id="dynamicRangeResultPSatRow">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>过暗比例 P_dark</td>
+                      <td class="result-value" id="dynamicRangeResultPDarkRow">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>纹理度 Texture</td>
+                      <td class="result-value" id="dynamicRangeResultTextureRow">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>最小灰度 / 最小通道</td>
+                      <td class="result-value" id="dynamicRangeResultMinStats">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>最大灰度 / 最大通道</td>
+                      <td class="result-value" id="dynamicRangeResultMaxStats">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">阈值</td>
+                      <td>过曝 / 过暗阈值</td>
+                      <td class="result-value" id="dynamicRangeResultThresholds">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">算法</td>
+                      <td>过曝 / 过暗判断</td>
+                      <td class="result-value" id="dynamicRangeResultBasis">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">状态</td>
+                      <td>当前采集状态</td>
+                      <td class="result-value" id="dynamicRangeResultStatus">未开始</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="result-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">逐帧</p>
+                  <h3>最近采集数据</h3>
+                </div>
+                <span class="result-path" id="dynamicRangeSamplesHint">暂无样本</span>
+              </div>
+              <div class="table-wrap">
+                <table class="dynamic-range-sample-table" aria-label="动态范围逐帧数据">
+                  <thead>
+                    <tr>
+                      <th>帧序号</th>
+                      <th>场景</th>
+                      <th>P_sat</th>
+                      <th>P_dark</th>
+                      <th>MinCh</th>
+                      <th>MaxCh</th>
+                      <th>Texture</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dynamicRangeSampleRows">
+                    <tr>
+                      <td colspan="7">暂无样本</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side-column">
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">参数</p>
+                  <h3>测试参数</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>图像话题 image_topic</span>
+                <input id="dynamicRangeImageTopicInput" type="text" value="/image_raw" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>采集帧数 capture_count</span>
+                <input id="dynamicRangeSampleCountInput" type="number" min="1" max="10000" value="30">
+              </label>
+
+              <label class="field">
+                <span>场景 scene</span>
+                <select id="dynamicRangeSceneSelect">
+                  <option value="场景1">场景1</option>
+                  <option value="场景2">场景2</option>
+                  <option value="场景3">场景3</option>
+                </select>
+              </label>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>过曝阈值 sat_threshold</span>
+                  <input id="dynamicRangeSatThresholdInput" type="number" min="0" max="255" value="245">
+                </label>
+                <label class="field">
+                  <span>过暗阈值 dark_threshold</span>
+                  <input id="dynamicRangeDarkThresholdInput" type="number" min="0" max="255" value="30">
+                </label>
+              </div>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">ROI</p>
+                  <h3>评估区域</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>ROI 设置方式</span>
+                <select id="dynamicRangeRoiModeSelect">
+                  <option value="full">整张图像作为 ROI</option>
+                  <option value="manual">手动 ROI</option>
+                </select>
+              </label>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>roi_x</span>
+                  <input id="dynamicRangeRoiXInput" type="number" min="0" value="0">
+                </label>
+                <label class="field">
+                  <span>roi_y</span>
+                  <input id="dynamicRangeRoiYInput" type="number" min="0" value="0">
+                </label>
+              </div>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>roi_w</span>
+                  <input id="dynamicRangeRoiWInput" type="number" min="1" value="640">
+                </label>
+                <label class="field">
+                  <span>roi_h</span>
+                  <input id="dynamicRangeRoiHInput" type="number" min="1" value="480">
+                </label>
+              </div>
+
+              <div class="hint-box">
+                选择整张图像时 ROI 会自动覆盖完整画面。选择手动 ROI 后，可拖动画面中的 ROI 框移动区域，拖动四角调整大小。
+              </div>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">相机</p>
+                  <h3>相机设置</h3>
+                </div>
+              </div>
+
+              <label class="check-row">
+                <input id="dynamicRangeStartCameraInput" type="checkbox">
+                <span>启动摄像头</span>
+              </label>
+
+              <label class="field">
+                <span>摄像头设备</span>
+                <input id="dynamicRangeVideoDeviceInput" type="text" value="/dev/video0" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>相机格式</span>
+                <select id="dynamicRangeCameraFormatSelect">
+                  <option value="">正在读取摄像头支持项...</option>
+                </select>
+              </label>
+
+              <button class="small-button" type="button" id="dynamicRangeRefreshCameraOptionsBtn">
+                刷新相机支持项
+              </button>
+
+              <label class="check-row">
+                <input id="dynamicRangeAutoExposureInput" type="checkbox" checked>
+                <span>自动曝光</span>
+              </label>
+
+              <label class="field" id="dynamicRangeExposureTimeField">
+                <span>手动曝光时间</span>
+                <input id="dynamicRangeExposureTimeInput" type="number" min="1" step="1" value="166">
+                <small id="dynamicRangeExposureReference">参考值：166</small>
+              </label>
+            </section>
+
+            <section class="guide-panel guide-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">说明</p>
+                  <h3>测试说明</h3>
+                </div>
+              </div>
+              <div class="guide-layout">
+                <ol class="guide-list">
+                  <li>选择场景、采集帧数和阈值。</li>
+                  <li>使用整张图像 ROI，或切换到手动 ROI 并在画面中调整区域。</li>
+                  <li>点击启动测试，采集过程中保持场景和曝光条件稳定。</li>
+                  <li>测试完成后查看 P_sat、P_dark 和 Texture 的多帧平均值。</li>
+                </ol>
+
+                <div class="guide-note">
+                  <h4>结果说明</h4>
+                  <ul>
+                    <li>P_sat 表示 ROI 内任一颜色通道大于等于过曝阈值的像素比例。</li>
+                    <li>P_dark 表示 ROI 内灰度亮度小于等于过暗阈值的像素比例。</li>
+                    <li>Texture 使用 ROI 灰度图的 Laplacian 方差。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="./dynamic_range.js?v=20260628-dr5"></script>
+  </body>
+</html>

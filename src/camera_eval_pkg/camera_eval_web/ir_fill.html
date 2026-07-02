@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>红外补光测试 - Camera Eval Web</title>
+    <link rel="stylesheet" href="./styles.css?v=20260628-ir1">
+  </head>
+  <body class="workbench-ui">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="网页系统导航">
+        <div class="brand">
+          <div class="brand-mark">CE</div>
+          <div>
+            <h1>Camera Eval Web</h1>
+            <p>摄像头性能评估网页系统</p>
+          </div>
+        </div>
+
+        <nav class="module-nav" aria-label="功能模块">
+          <a class="module-item" href="./index.html">
+            <span>RT</span>
+            <strong>响应时间评估</strong>
+          </a>
+          <a class="module-item" href="./aprilgrid.html">
+            <span>CAL</span>
+            <strong>AprilGrid 标定</strong>
+          </a>
+          <a class="module-item" href="./sharpness.html">
+            <span>SH</span>
+            <strong>清晰度测试</strong>
+          </a>
+          <a class="module-item" href="./mtf50.html">
+            <span>MTF</span>
+            <strong>MTF50 测试</strong>
+          </a>
+          <a class="module-item active" href="./ir_fill.html">
+            <span>红外</span>
+            <strong>红外补光测试</strong>
+          </a>
+          <a class="module-item" href="./snr.html">
+            <span>SNR</span>
+            <strong>信噪比评估</strong>
+          </a>
+          <a class="module-item" href="./dynamic_range.html">
+            <span>DR</span>
+            <strong>动态范围测试</strong>
+          </a>
+        </nav>
+
+        <div class="system-card">
+          <p>当前阶段</p>
+          <strong>红外补光测试</strong>
+          <span>亮度与均匀性采集</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">红外补光</p>
+            <h2>红外补光测试</h2>
+            <p id="irFillBridgeNote">正在连接本地服务。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="secondary-button" type="button" id="irFillSaveResultBtn">保存当前测试数据</button>
+            <button class="secondary-button" type="button" id="irFillSaveTestImageBtn">保存测试图片</button>
+            <button class="secondary-button" type="button" id="irFillRestartBtn">重新测试</button>
+            <button class="secondary-button" type="button" id="irFillStopBtn">停止当前测试</button>
+            <button class="primary-button" type="button" id="irFillStartBtn">开始红外补光测试</button>
+          </div>
+        </header>
+
+        <section class="layout-grid ir-fill-workbench-grid">
+          <div class="main-column">
+            <section class="viewer-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">实时画面</p>
+                  <h3>摄像头画面</h3>
+                </div>
+                <div class="status-pill" id="irFillStatusPill">未开始</div>
+              </div>
+
+              <div class="image-tabs" role="tablist" aria-label="图像显示模式">
+                <button class="tab-button active" type="button" data-stream="camera">可调 ROI</button>
+              </div>
+
+              <div class="image-stage roi-stage" id="irFillImageStage">
+                <img id="irFillLiveImage" alt="红外补光测试实时图像">
+                <div class="roi-layer" id="irFillRoiLayer">
+                  <div class="roi-box" id="irFillRoiBox">
+                    <span class="roi-handle nw" data-handle="nw"></span>
+                    <span class="roi-handle ne" data-handle="ne"></span>
+                    <span class="roi-handle sw" data-handle="sw"></span>
+                    <span class="roi-handle se" data-handle="se"></span>
+                  </div>
+                </div>
+                <div class="image-placeholder" id="irFillImagePlaceholder">
+                  等待预览图像
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="采集进度">
+                <div class="progress-fill" id="irFillProgressFill"></div>
+              </div>
+            </section>
+
+            <section class="metric-grid ir-fill-metrics" aria-label="红外补光测试状态">
+              <div class="metric-card">
+                <p>采集进度</p>
+                <strong id="irFillProgressText">0 / 30</strong>
+                <span>已采集帧数</span>
+              </div>
+              <div class="metric-card">
+                <p>测试距离</p>
+                <strong id="irFillDistanceText">1.0 m</strong>
+                <span>当前距离</span>
+              </div>
+              <div class="metric-card">
+                <p>当前照度</p>
+                <strong id="irFillLuxText">0.0 lux</strong>
+                <span>环境照度</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>平均亮度</p>
+                <strong id="irFillBrightnessText">--</strong>
+                <span>ROI 区域平均灰度</span>
+              </div>
+              <div class="metric-card result-card">
+                <p>有效均匀度</p>
+                <strong id="irFillUniformityText">--</strong>
+                <span>越高通常越均匀</span>
+              </div>
+            </section>
+
+            <section class="result-panel result-dashboard">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">结果</p>
+                  <h3>红外补光结果</h3>
+                </div>
+                <span class="result-path" id="irFillResultPath">结果文件：--</span>
+              </div>
+
+              <div class="ir-fill-result-grid">
+                <div class="ir-fill-highlight">
+                  <p>当前测试距离</p>
+                  <strong id="irFillResultDistance">1.0 m</strong>
+                </div>
+                <div class="ir-fill-highlight">
+                  <p>当前环境照度</p>
+                  <strong id="irFillResultLux">0.0 lux</strong>
+                </div>
+                <div class="ir-fill-highlight primary">
+                  <p>平均亮度</p>
+                  <strong id="irFillResultBrightness">--</strong>
+                </div>
+                <div class="ir-fill-highlight primary">
+                  <p>有效均匀度</p>
+                  <strong id="irFillResultUniformity">--</strong>
+                </div>
+              </div>
+
+              <div class="result-table-wrap">
+                <table class="result-summary-table ir-fill-summary-table" aria-label="红外补光测试结果">
+                  <thead>
+                    <tr>
+                      <th>类别</th>
+                      <th>指标</th>
+                      <th>结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="result-category">采集</td>
+                      <td>采集进度</td>
+                      <td class="result-value" id="irFillResultProgress">0 / 30</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">条件</td>
+                      <td>测试距离</td>
+                      <td class="result-value" id="irFillTableDistance">1.0 m</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">条件</td>
+                      <td>当前环境照度</td>
+                      <td class="result-value" id="irFillTableLux">0.0 lux</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">区域</td>
+                      <td>ROI 位置</td>
+                      <td class="result-value" id="irFillResultRoi">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>平均亮度</td>
+                      <td class="result-value" id="irFillTableBrightness">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>有效均匀度</td>
+                      <td class="result-value" id="irFillTableUniformity">--</td>
+                    </tr>
+                    <tr>
+                      <td class="result-category">结果</td>
+                      <td>测试是否完成</td>
+                      <td class="result-value" id="irFillResultDone">否</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side-column">
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">测试参数</p>
+                  <h3>采集条件</h3>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>图像话题</span>
+                <input id="irFillImageTopicInput" type="text" value="默认图像流" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>采集帧数</span>
+                <input id="irFillSampleCountInput" type="number" min="2" max="10000" value="30">
+              </label>
+
+              <label class="field">
+                <span>测试距离</span>
+                <input id="irFillDistanceInput" type="text" list="irFillDistanceOptions" value="1.0 m" spellcheck="false">
+                <datalist id="irFillDistanceOptions">
+                  <option value="0.5 m"></option>
+                  <option value="1.0 m"></option>
+                  <option value="1.5 m"></option>
+                </datalist>
+              </label>
+
+              <label class="field">
+                <span>当前照度 lux</span>
+                <input id="irFillAmbientLuxInput" type="number" min="0" max="1000000" step="0.1" value="0">
+              </label>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">ROI</p>
+                  <h3>评估区域</h3>
+                </div>
+              </div>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>ROI 左上角横坐标</span>
+                  <input id="irFillRoiXInput" type="number" min="0" value="160">
+                </label>
+                <label class="field">
+                  <span>ROI 左上角纵坐标</span>
+                  <input id="irFillRoiYInput" type="number" min="0" value="120">
+                </label>
+              </div>
+
+              <div class="roi-grid">
+                <label class="field">
+                  <span>ROI 宽度</span>
+                  <input id="irFillRoiWInput" type="number" min="1" value="320">
+                </label>
+                <label class="field">
+                  <span>ROI 高度</span>
+                  <input id="irFillRoiHInput" type="number" min="1" value="240">
+                </label>
+              </div>
+
+              <div class="hint-box">
+                拖动画面中的 ROI 框可移动区域，拖动四角可调整大小。建议在同一距离、同一照度下保持相同 ROI 后再比较不同摄像头或补光方案。
+              </div>
+            </section>
+
+            <section class="control-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">相机</p>
+                  <h3>相机设置</h3>
+                </div>
+              </div>
+
+              <label class="check-row">
+                <input id="irFillStartCameraInput" type="checkbox">
+                <span>启动摄像头</span>
+              </label>
+
+              <label class="field">
+                <span>摄像头设备</span>
+                <input id="irFillVideoDeviceInput" type="text" value="/dev/video0" spellcheck="false">
+              </label>
+
+              <label class="field">
+                <span>相机格式</span>
+                <select id="irFillCameraFormatSelect">
+                  <option value="">正在读取摄像头支持项...</option>
+                </select>
+              </label>
+
+              <button class="small-button" type="button" id="irFillRefreshCameraOptionsBtn">
+                刷新相机支持项
+              </button>
+
+              <label class="check-row">
+                <input id="irFillAutoExposureInput" type="checkbox" checked>
+                <span>自动曝光</span>
+              </label>
+
+              <label class="field" id="irFillExposureTimeField">
+                <span>手动曝光时间</span>
+                <input id="irFillExposureTimeInput" type="number" min="1" step="1" value="166">
+                <small id="irFillExposureReference">参考值：166</small>
+              </label>
+            </section>
+
+            <section class="guide-panel guide-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">说明</p>
+                  <h3>测试说明</h3>
+                </div>
+              </div>
+              <div class="guide-layout">
+                <ol class="guide-list">
+                  <li>输入测试距离、当前照度和采集帧数。</li>
+                  <li>在图像中调整 ROI，使其覆盖需要评估的补光区域。</li>
+                  <li>点击启动测试，并在采集过程中保持距离和环境照度稳定。</li>
+                  <li>采集完成后查看平均亮度和有效均匀度。</li>
+                </ol>
+
+                <div class="guide-note">
+                  <h4>结果说明</h4>
+                  <ul>
+                    <li>平均亮度表示 ROI 区域整体亮度水平。</li>
+                    <li>有效均匀度表示 ROI 区域内红外补光是否均匀。</li>
+                    <li>对比不同方案时，应使用相同距离、照度和 ROI 条件。</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="./ir_fill.js?v=20260628-ir1"></script>
+  </body>
+</html>
