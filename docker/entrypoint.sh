@@ -9,10 +9,12 @@ export ROS_LOG_DIR=${ROS_LOG_DIR:-${WS}/ros_logs}
 
 mkdir -p "${WS}/results" "${WS}/resultsnew" "${WS}/images" "${ROS_LOG_DIR}"
 
+set +u
 source /opt/ros/humble/setup.bash
 if [[ -f "${WS}/install/setup.bash" ]]; then
   source "${WS}/install/setup.bash"
 fi
+set -u
 
 if [[ "$#" -eq 0 || "${1:-}" == "server" ]]; then
   if [[ "${1:-}" == "server" ]]; then
